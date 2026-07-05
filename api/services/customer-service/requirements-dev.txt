@@ -1,0 +1,6 @@
+# Local development only — adds the ASGI server. Never bundled into the
+# Lambda deployment package (deploy.sh installs from requirements.txt only):
+# Mangum calls the FastAPI app directly from the Lambda event, uvicorn's
+# server is never invoked there.
+-r requirements.txt
+uvicorn[standard]==0.30.6
