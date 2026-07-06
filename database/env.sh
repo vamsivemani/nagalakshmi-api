@@ -1,0 +1,2 @@
+# export DATABASE_URL="nagalakshmi-db.c4l2maeyckym.us-east-1.rds.amazonaws.com"
+export DATABASE_URL="postgresql://nagalakshmi_admin:RZxXeEc4koVxCV5CBbLlyKvJ@nagalakshmi-db.c4l2maeyckym.us-east-1.rds.amazonaws.com:5432/erp"

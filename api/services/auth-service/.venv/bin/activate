@@ -35,7 +35,7 @@ deactivate () {
 # unset irrelevant variables
 deactivate nondestructive
 
-VIRTUAL_ENV="/Users/sharath/Desktop/Projects/nagalakshmi-api/api/services/auth-service/.venv"
+VIRTUAL_ENV="/Users/sharath/Desktop/Projects/github_repos/nagalakshmi-api/api/services/auth-service/.venv"
 export VIRTUAL_ENV
 
 _OLD_VIRTUAL_PATH="$PATH"

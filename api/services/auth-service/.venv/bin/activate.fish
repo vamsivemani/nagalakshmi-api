@@ -33,7 +33,7 @@ end
 # Unset irrelevant variables.
 deactivate nondestructive
 
-set -gx VIRTUAL_ENV "/Users/sharath/Desktop/Projects/nagalakshmi-api/api/services/auth-service/.venv"
+set -gx VIRTUAL_ENV "/Users/sharath/Desktop/Projects/github_repos/nagalakshmi-api/api/services/auth-service/.venv"
 
 set -gx _OLD_VIRTUAL_PATH $PATH
 set -gx PATH "$VIRTUAL_ENV/bin" $PATH

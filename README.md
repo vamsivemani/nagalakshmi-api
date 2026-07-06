@@ -12,9 +12,8 @@ api/
     customer-service/app/ # customer CRUD
     order-service/app/    # order + order_details (line item) CRUD, transactional
 database/
-  init.sql                # full schema, idempotent, for a fresh DB (e.g. new RDS instance)
+  init_db.py              # one-shot: creates schema (idempotent) + inserts 10 test customers/orders/items
   migrate_local.sql        # one-time migration for the pre-existing local dev DB
-  seed.py                 # 10 test customers + orders + items
 deploy.sh                 # updates existing Lambda functions' code only
 ```
 
@@ -22,13 +21,13 @@ Each service's `app/` imports shared code as `from utils.x import y` — not `fr
 
 ## Local development
 
-1. **Database** — point at your local Postgres:
+1. **Database** — point at your local Postgres (or RDS):
    ```bash
-   psql "$DATABASE_URL" -f database/init.sql        # fresh DB
-   # or, migrating from the earlier ERP-session DB:
+   DATABASE_URL="$DATABASE_URL" python3 database/init_db.py   # fresh DB: schema + sample data, one step
+   # or, migrating from the earlier ERP-session DB that already has real data:
    psql "$DATABASE_URL" -f database/migrate_local.sql
-   DATABASE_URL="$DATABASE_URL" python3 database/seed.py   # optional, only for a fresh/empty DB
    ```
+   `init_db.py` is idempotent — safe to re-run any time. The schema half is always safe (`CREATE ... IF NOT EXISTS`); the sample-data half only runs if `entities.orders` is currently empty, so re-running against an already-seeded DB does nothing rather than duplicating orders.
 
 2. **Each service** — same pattern for `auth-service`, `customer-service`, `order-service`:
    ```bash
@@ -91,7 +90,9 @@ Each service has **two** requirement files:
 ./deploy.sh
 ```
 
-Updates the code of three **already-existing** Lambda functions — `nagalakshmi-auth-service`, `nagalakshmi-customer-service`, `nagalakshmi-order-service` (rename yours to match, or edit `LAMBDA_PREFIX`/`SERVICES` in `deploy.sh`). Builds each service's dependencies for Python 3.12/arm64 from `requirements.txt` (not `requirements-dev.txt` — see above), bundles them with `app/` + shared `utils/`, zips, and calls `aws lambda update-function-code`. **Does not** touch function configuration, IAM role, VPC, environment variables, or anything else — set those up once separately (console or `aws lambda update-function-configuration`), including `API_GATEWAY_BASE_PATH` if you need it.
+Updates the code of three **already-existing** Lambda functions — `nagalakshmi-auth-service`, `nagalakshmi-customer-service`, `nagalakshmi-order-service` (rename yours to match, or edit `LAMBDA_PREFIX`/`SERVICES` in `deploy.sh`). Builds each service's dependencies for Python 3.12/arm64 from `requirements.txt` (not `requirements-dev.txt` — see above), bundles them with `app/` + shared `utils/`, zips, and calls `aws lambda update-function-code`.
+
+It also sets **one** piece of configuration — `--architectures arm64` — since that has to match what the dependencies were just built for, or the function fails at invoke time (not at deploy time) with a native-extension mismatch. Everything else (memory, timeout, environment variables, IAM role, VPC) is left alone; set those up once separately (console or `aws lambda update-function-configuration`), including `API_GATEWAY_BASE_PATH` if you need it and `Handler = app.main.handler` on each function.
 
 ## API surface
 
