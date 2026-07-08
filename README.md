@@ -2,6 +2,8 @@
 
 Three FastAPI microservices (auth, customer, order), sharing common code via `api/utils/`, deployable to existing Lambda functions via `deploy.sh`, backed by Postgres (local) or RDS (IAM auth).
 
+This README covers running/deploying the code. For how the pieces fit together — service responsibilities, the auth model, authorization rules, and a "what file do I touch for X" index — see [ARCHITECTURE.md](ARCHITECTURE.md).
+
 ## Layout
 
 ```
@@ -61,7 +63,7 @@ No passwords stored. `admin`/`admin` is one hardcoded credential; every customer
   - The DB user was created with `GRANT rds_iam TO <db_user>;` (see the bottom of `database/init.sql`).
   - `AWS_REGION` set in the function's environment.
 
-You don't have real RDS connection details yet — `.env.example` in each service documents both modes; fill in the `password` block for now, the `iam` block once RDS exists.
+RDS is live and IAM auth is configured — each service's `.env` (gitignored, not in this repo) has the real `iam` block filled in. All three services deliberately connect as the **same** DB user (`lambda_user`) rather than per-service least-privilege users — see [ARCHITECTURE.md](ARCHITECTURE.md#database) for that decision and the tradeoff it accepts. `.env.example` still documents both modes as a template for anyone setting this up fresh.
 
 ## Dependencies
 
@@ -93,6 +95,20 @@ Each service has **two** requirement files:
 Updates the code of three **already-existing** Lambda functions — `nagalakshmi-auth-service`, `nagalakshmi-customer-service`, `nagalakshmi-order-service` (rename yours to match, or edit `LAMBDA_PREFIX`/`SERVICES` in `deploy.sh`). Builds each service's dependencies for Python 3.12/arm64 from `requirements.txt` (not `requirements-dev.txt` — see above), bundles them with `app/` + shared `utils/`, zips, and calls `aws lambda update-function-code`.
 
 It also sets **one** piece of configuration — `--architectures arm64` — since that has to match what the dependencies were just built for, or the function fails at invoke time (not at deploy time) with a native-extension mismatch. Everything else (memory, timeout, environment variables, IAM role, VPC) is left alone; set those up once separately (console or `aws lambda update-function-configuration`), including `API_GATEWAY_BASE_PATH` if you need it and `Handler = app.main.handler` on each function.
+
+### Setting Lambda environment variables
+
+`deploy.sh` never touches these — set them once (and again whenever a value changes) via:
+
+```bash
+for svc in auth-service customer-service order-service; do
+  aws lambda update-function-configuration \
+    --function-name "nagalakshmi-$svc" \
+    --environment "Variables={ENVIRONMENT=lambda,DB_AUTH_MODE=iam,DB_HOST=<copy-from-your-.env>,DB_PORT=5432,DB_NAME=erp,DB_USER=lambda_user,AWS_REGION=us-east-1,JWT_SECRET=<same-secret-as-.env>,JWT_EXPIRY_MINUTES=480,CORS_ORIGINS=<frontend-origin>}"
+done
+```
+
+Copy the real `DB_HOST`/`JWT_SECRET` values from your local `.env` rather than hardcoding them here — this file is version-controlled, `.env` isn't. The Lambda execution role for each function also needs an IAM policy granting `rds-db:connect` for `lambda_user` (see [ARCHITECTURE.md](ARCHITECTURE.md#database)).
 
 ## API surface
 
