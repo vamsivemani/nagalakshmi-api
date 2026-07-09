@@ -42,14 +42,23 @@ class Settings:
     api_gateway_base_path: Optional[str]
 
 
+# Lambda environment variables are set out-of-band from code deploys (see
+# deploy.sh) and have drifted to stale/local values before — deriving the
+# host from ENVIRONMENT instead of a separately-set DB_HOST means a wrong or
+# missing DB_HOST can no longer silently point production at localhost.
+_RDS_HOST = "nagalakshmi-db.c4l2maeyckym.us-east-1.rds.amazonaws.com"
+
+
 def load_settings() -> Settings:
+    environment = _env("ENVIRONMENT", "local")
     return Settings(
-        environment=_env("ENVIRONMENT", "local"),
-        db_auth_mode=_env("DB_AUTH_MODE", "password"),
-        db_host=_env("DB_HOST", "localhost"),
+        environment=environment,
+        db_auth_mode=_env("DB_AUTH_MODE", "iam"),
+        db_host="localhost" if environment == "local" else _RDS_HOST,
         db_port=int(_env("DB_PORT", "5432")),
-        db_name=_env("DB_NAME", "postgres"),
-        db_user=_env("DB_USER", required=True),
+        db_name=_env("DB_NAME", "erp"),
+        db_user=_env("DB_USER", "lambda_user"),
+        # db_user=_env("DB_USER", required=True)
         db_password=os.environ.get("DB_PASSWORD"),
         aws_region=_env("AWS_REGION", "us-east-1"),
         jwt_secret=_env("JWT_SECRET", required=True),
